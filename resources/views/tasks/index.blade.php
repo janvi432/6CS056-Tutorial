@@ -57,6 +57,8 @@
                                     View
                                 </a>
 
+                                @can('manage-task', $task)
+
                                 <a href="{{ route('tasks.edit', $task) }}"
                                     class="btn btn-secondary">
                                     Edit
@@ -74,6 +76,8 @@
                                     </button>
 
                                 </form>
+
+                                @endcan
 
                             </div>
                         </td>
