@@ -15,13 +15,40 @@ class TaskController extends Controller
      */
     public function index(Request $request)
     {
-    if ($request->user()->isAdmin()) {
-        $tasks = Task::latest()->get();
-    } else {
-        $tasks = $request->user()->tasks()->latest()->get();
-    }
+        $user = $request->user();
 
-    return view("tasks.index", compact('tasks'));
+        // Get tasks based on the logged-in user's role
+        if ($user->isAdmin()) {
+            $query = Task::query();
+        } else {
+            $query = $user->tasks();
+        }
+
+        // Search tasks by title
+        if ($request->filled('search')) {
+            $search = $request->search;
+
+            $query->where('title', 'like', '%' . $search . '%');
+        }
+
+        // Paginate tasks (5 tasks per page)
+        $tasks = $query->latest()
+            ->paginate(5)
+            ->withQueryString();
+
+        // Return JSON for AJAX requests
+        if ($request->ajax()) {
+
+            // Check which tasks the user can manage
+            $tasks->getCollection()->each(function ($task) {
+                $task->can_manage = Gate::allows('manage-task', $task);
+            });
+
+            return response()->json($tasks);
+        }
+
+        // Return the normal Tasks page
+        return view('tasks.index', compact('tasks'));
     }
 
     /**
@@ -29,7 +56,7 @@ class TaskController extends Controller
      */
     public function create()
     {
-        return view("tasks.create");
+        return view('tasks.create');
     }
 
     /**
@@ -37,13 +64,13 @@ class TaskController extends Controller
      */
     public function store(StoreTaskRequest $request)
     {
-    $validated = $request->validated();
+        $validated = $request->validated();
 
-    $request->user()->tasks()->create($validated);
+        $request->user()->tasks()->create($validated);
 
-    return redirect()
-        ->route('tasks.index')
-        ->with('success', 'Task created successfully');
+        return redirect()
+            ->route('tasks.index')
+            ->with('success', 'Task created successfully.');
     }
 
     /**
@@ -53,7 +80,7 @@ class TaskController extends Controller
     {
         Gate::authorize('manage-task', $task);
 
-        return view('tasks.show', compact("task"));
+        return view('tasks.show', compact('task'));
     }
 
     /**
@@ -83,16 +110,33 @@ class TaskController extends Controller
     }
 
     /**
+     * Show the delete confirmation modal.
+     */
+    public function delete(Task $task)
+    {
+        Gate::authorize('manage-task', $task);
+
+        return view(
+            'tasks.partials.delete-confirmation',
+            compact('task')
+        );
+    }
+
+    /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Task $task)
+    public function destroy(Request $request, Task $task)
     {
         Gate::authorize('manage-task', $task);
 
         $task->delete();
 
+        if ($request->ajax()) {
+            return response()->noContent();
+        }
+
         return redirect()
             ->route('tasks.index')
-            ->with("success", "Task deleted successfully.");
+            ->with('success', 'Task deleted successfully.');
     }
 }

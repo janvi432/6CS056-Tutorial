@@ -1,26 +1,26 @@
+
 <x-layouts.app title="All Tasks">
 
     <x-page-header
         title="All Tasks"
         description="Manage and track your tasks">
-        <a href="{{ route('tasks.create') }}"
-            class="btn btn-primary">
+        <a href="{{ route('tasks.create') }}" class="btn btn-primary">
             + Create Task
         </a>
     </x-page-header>
 
     @if(session('success'))
-    <x-alert>
-        {{ session('success') }}
-    </x-alert>
+        <x-alert>
+            {{ session('success') }}
+        </x-alert>
     @endif
 
     <div class="card">
 
+        <x-searchbar id="search" placeholder="Search tasks..." />
+
         <div class="table-wrapper">
-
             <table>
-
                 <thead>
                     <tr>
                         <th>Task</th>
@@ -31,77 +31,67 @@
                 </thead>
 
                 <tbody>
-
                     @forelse($tasks as $task)
+                        <tr>
+                            <td>
+                                <strong>{{ $task->title }}</strong>
+                            </td>
 
-                    <tr>
-                        <td>
-                            <strong>{{ $task->title }}</strong>
-                        </td>
+                            <td>
+                                <span class="badge badge-{{ $task->status }}">
+                                    {{ ucfirst(str_replace('_', ' ', $task->status)) }}
+                                </span>
+                            </td>
 
-                        <td>
-                            <span class="badge badge-{{ $task->status }}">
-                                {{ ucfirst(str_replace('_', ' ', $task->status)) }}
-                            </span>
-                        </td>
+                            <td>
+                                {{ $task->due_date?->format('M d, Y') ?? 'Not set' }}
+                            </td>
 
-                        <td>
-                            {{ $task->due_date?->format('M d, Y') ?? 'Not set' }}
-                        </td>
+                            <td>
+                                <div class="actions">
+                                    <a href="{{ route('tasks.show', $task) }}" class="btn btn-outline">
+                                        View
+                                    </a>
 
-                        <td>
-                            <div class="actions">
+                                    @can('manage-task', $task)
+                                        <a href="{{ route('tasks.edit', $task) }}" class="btn btn-secondary">
+                                            Edit
+                                        </a>
 
-                                <a href="{{ route('tasks.show', $task) }}"
-                                    class="btn btn-outline">
-                                    View
-                                </a>
-
-                                @can('manage-task', $task)
-
-                                <a href="{{ route('tasks.edit', $task) }}"
-                                    class="btn btn-secondary">
-                                    Edit
-                                </a>
-
-                                <form action="{{ route('tasks.destroy', $task) }}"
-                                    method="POST"
-                                    onsubmit="return confirm('Delete this task?')">
-
-                                    @csrf
-                                    @method('DELETE')
-
-                                    <button class="btn btn-danger">
-                                        Delete
-                                    </button>
-
-                                </form>
-
-                                @endcan
-
-                            </div>
-                        </td>
-                    </tr>
-
+                                        <button
+                                            type="button"
+                                            class="btn btn-danger"
+                                            data-id="{{ $task->id }}"
+                                            onclick="openDeleteModal(this)">
+                                            Delete
+                                        </button>
+                                    @endcan
+                                </div>
+                            </td>
+                        </tr>
                     @empty
-
-                    <tr>
-                        <td colspan="4">
-                            <div class="empty-state">
-                                <h3>No tasks found</h3>
-                                <p>Create your first task to get started.</p>
-                            </div>
-                        </td>
-                    </tr>
-
+                        <tr>
+                            <td colspan="4">
+                                <div class="empty-state">
+                                    <h3>No tasks found</h3>
+                                    <p>Create your first task to get started.</p>
+                                </div>
+                            </td>
+                        </tr>
                     @endforelse
-
                 </tbody>
-
             </table>
-
         </div>
 
+        {{-- Pagination below the table --}}
+        <div id="pagination" class="pagination"></div>
+
     </div>
+
+    <x-modal id="task-modal" />
+
+    @push('scripts')
+        <script src="{{ asset('js/tasks.js') }}"></script>
+    @endpush
 
 </x-layouts.app>
