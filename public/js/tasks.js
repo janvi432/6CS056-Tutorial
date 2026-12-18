@@ -1,20 +1,18 @@
-
 /* =================================
    TASK 1: AJAX DELETE
 ================================= */
 
 const modal = document.getElementById("task-modal");
-let activeTaskRow = null;
+let activeTaskCard = null;
 
 if (modal) {
     const modalTitle = modal.querySelector(".modal-header h2");
     const modalBody = modal.querySelector(".modal-body");
 
-    // Open delete confirmation modal
     async function openDeleteModal(button) {
         const id = button.dataset.id;
 
-        activeTaskRow = button.closest("tr");
+        activeTaskCard = button.closest(".task-card");
 
         modalTitle.textContent = "Confirm Deletion?";
         modalBody.innerHTML = "<p>Loading...</p>";
@@ -40,10 +38,8 @@ if (modal) {
         }
     }
 
-    // Make function available to Blade onclick
     window.openDeleteModal = openDeleteModal;
 
-    // Delete task without refreshing the page
     window.confirmDelete = async function (button) {
         const id = button.dataset.id;
         const form = document.getElementById("delete-confirmation");
@@ -72,11 +68,11 @@ if (modal) {
                 throw new Error(`Request failed: ${response.status}`);
             }
 
-            activeTaskRow?.remove();
+            activeTaskCard?.remove();
+
             modal.classList.remove("open");
             modalBody.innerHTML = "";
 
-            // Reload current search results after deletion
             if (typeof searchTaskRequest === "function") {
                 searchTaskRequest(currentPage);
             }
@@ -90,7 +86,6 @@ if (modal) {
         }
     };
 
-    // Close modal
     document.addEventListener("click", function (event) {
         if (
             event.target.closest(".modal-close, [data-modal-close]") ||
@@ -102,37 +97,39 @@ if (modal) {
     });
 }
 
+
 /* =================================
    TASK 2: DEBOUNCED SEARCH + PAGINATION
 ================================= */
 
-// Get search input and pagination container
 const searchInput = document.getElementById("search");
 const paginationContainer = document.getElementById("pagination");
+const taskList = document.getElementById("task-list");
 
 let searchTimeoutId;
 let searchController = null;
 let currentPage = 1;
 
-// Listen for search input
 if (searchInput) {
     searchInput.addEventListener("input", () => {
         clearTimeout(searchTimeoutId);
 
-        // Wait 300ms before searching
         searchTimeoutId = setTimeout(() => {
             searchTaskRequest(1);
         }, 300);
     });
 
-    // Load first page when Tasks page opens
     searchTaskRequest(1);
 }
 
-// Send search and pagination request
+
+/* =================================
+   SEND SEARCH REQUEST
+================================= */
+
 async function searchTaskRequest(page = 1) {
 
-    if (!searchInput) return;
+    if (!searchInput || !taskList) return;
 
     if (searchController) {
         searchController.abort();
@@ -164,7 +161,7 @@ async function searchTaskRequest(page = 1) {
 
         currentPage = result.current_page;
 
-        renderTable(result);
+        renderTaskCards(result);
 
     } catch (error) {
         if (error.name === "AbortError") {
@@ -175,24 +172,27 @@ async function searchTaskRequest(page = 1) {
     }
 }
 
-// Display tasks in table
-function renderTable(result) {
 
-    const tbody = document.querySelector("table tbody");
+/* =================================
+   DISPLAY TASK CARDS
+================================= */
+
+function renderTaskCards(result) {
+
     const tasks = result.data;
 
-    tbody.innerHTML = "";
+    taskList.innerHTML = "";
 
     if (tasks.length === 0) {
-        tbody.innerHTML = `
-            <tr>
-                <td colspan="4">
-                    <div class="empty-state">
-                        <h3>No tasks found</h3>
-                        <p>Try a different search term.</p>
-                    </div>
-                </td>
-            </tr>
+        taskList.innerHTML = `
+            <div class="col-span-full text-center py-10">
+                <h3 class="text-lg font-semibold text-gray-700">
+                    No tasks found
+                </h3>
+                <p class="text-sm text-gray-500 mt-2">
+                    Try a different search term.
+                </p>
+            </div>
         `;
 
         renderPagination(1, 1);
@@ -207,52 +207,67 @@ function renderTable(result) {
             ? formatTaskDate(task.due_date)
             : "Not set";
 
-        const row = document.createElement("tr");
+        const card = document.createElement("div");
 
-        row.innerHTML = `
-            <td>
-                <strong>${escapeTaskHtml(task.title)}</strong>
-            </td>
+        card.className =
+            "task-card bg-white border border-gray-200 rounded-lg shadow-sm p-5 flex flex-col";
 
-            <td>
-                <span class="badge badge-${escapeTaskHtml(task.status)}">
+        card.innerHTML = `
+            <h3 class="text-lg font-semibold text-gray-800 mb-3">
+                ${escapeTaskHtml(task.title)}
+            </h3>
+
+            <div class="mb-3">
+                <span class="text-sm text-gray-500">Status:</span>
+
+                <span class="inline-block px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
                     ${escapeTaskHtml(statusLabel)}
                 </span>
-            </td>
+            </div>
 
-            <td>${dueDate}</td>
+            <p class="text-sm text-gray-500 mb-5">
+                Due date:
+                <span class="text-gray-700">
+                    ${escapeTaskHtml(dueDate)}
+                </span>
+            </p>
 
-            <td>
-                <div class="actions">
-                    <a href="/tasks/${task.id}" class="btn btn-outline">
-                        View
+            <div class="flex flex-wrap gap-2 mt-auto">
+
+                <a href="/tasks/${task.id}"
+                   class="px-3 py-2 text-sm bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200">
+                    View
+                </a>
+
+                ${task.can_manage ? `
+                    <a href="/tasks/${task.id}/edit"
+                       class="px-3 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700">
+                        Edit
                     </a>
 
-                    ${task.can_manage ? `
-                        <a href="/tasks/${task.id}/edit"
-                           class="btn btn-secondary">
-                            Edit
-                        </a>
+                    <button
+                        type="button"
+                        class="px-3 py-2 text-sm bg-red-600 text-white rounded-md hover:bg-red-700"
+                        data-id="${task.id}"
+                        onclick="openDeleteModal(this)">
+                        Delete
+                    </button>
+                ` : ""}
 
-                        <button
-                            type="button"
-                            class="btn btn-danger"
-                            data-id="${task.id}"
-                            onclick="openDeleteModal(this)">
-                            Delete
-                        </button>
-                    ` : ""}
-                </div>
-            </td>
+            </div>
         `;
 
-        tbody.appendChild(row);
+        taskList.appendChild(card);
     });
 
     renderPagination(result.current_page, result.last_page);
 }
 
-// Create pagination buttons
+
+/* =================================
+   PAGINATION
+================================= */
+
 function renderPagination(currentPage, lastPage) {
 
     paginationContainer.innerHTML = "";
@@ -261,12 +276,17 @@ function renderPagination(currentPage, lastPage) {
         return;
     }
 
+    const paginationButtons =
+        "px-4 py-2 rounded-md text-sm disabled:opacity-50 disabled:cursor-not-allowed";
+
     // Previous button
     const previousButton = document.createElement("button");
 
     previousButton.type = "button";
     previousButton.textContent = "Previous";
-    previousButton.className = "btn btn-secondary";
+    previousButton.className =
+        `${paginationButtons} bg-gray-100 text-gray-700 hover:bg-gray-200`;
+
     previousButton.disabled = currentPage === 1;
 
     previousButton.addEventListener("click", () => {
@@ -284,8 +304,8 @@ function renderPagination(currentPage, lastPage) {
         button.textContent = page;
 
         button.className = page === currentPage
-            ? "btn btn-primary"
-            : "btn btn-secondary";
+            ? `${paginationButtons} bg-blue-600 text-white`
+            : `${paginationButtons} bg-gray-100 text-gray-700 hover:bg-gray-200`;
 
         button.addEventListener("click", () => {
             searchTaskRequest(page);
@@ -299,7 +319,9 @@ function renderPagination(currentPage, lastPage) {
 
     nextButton.type = "button";
     nextButton.textContent = "Next";
-    nextButton.className = "btn btn-secondary";
+    nextButton.className =
+        `${paginationButtons} bg-gray-100 text-gray-700 hover:bg-gray-200`;
+
     nextButton.disabled = currentPage === lastPage;
 
     nextButton.addEventListener("click", () => {
@@ -309,24 +331,31 @@ function renderPagination(currentPage, lastPage) {
     paginationContainer.appendChild(nextButton);
 }
 
-// Format task status
+
+/* =================================
+   HELPER FUNCTIONS
+================================= */
+
 function formatTaskStatus(status) {
     const text = status.replace(/_/g, " ");
     return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-// Format due date
 function formatTaskDate(dateString) {
+
     if (!dateString) {
         return "Not set";
     }
+
     const dateOnly = String(dateString).substring(0, 10);
     const [year, month, day] = dateOnly.split("-").map(Number);
+
     const date = new Date(year, month - 1, day);
 
     if (isNaN(date.getTime())) {
         return "Not set";
     }
+
     return date.toLocaleDateString("en-US", {
         month: "short",
         day: "2-digit",
@@ -334,7 +363,6 @@ function formatTaskDate(dateString) {
     });
 }
 
-// Escape HTML
 function escapeTaskHtml(value) {
     const div = document.createElement("div");
     div.textContent = value ?? "";

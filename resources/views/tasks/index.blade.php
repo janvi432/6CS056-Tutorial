@@ -1,12 +1,14 @@
-
 <x-layouts.app title="All Tasks">
 
     <x-page-header
         title="All Tasks"
         description="Manage and track your tasks">
-        <a href="{{ route('tasks.create') }}" class="btn btn-primary">
+
+        <a href="{{ route('tasks.create') }}"
+           class="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition">
             + Create Task
         </a>
+
     </x-page-header>
 
     @if(session('success'))
@@ -15,76 +17,30 @@
         </x-alert>
     @endif
 
-    <div class="card">
+    <div class="bg-white border border-gray-200 rounded-lg shadow-sm p-5">
 
-        <x-searchbar id="search" placeholder="Search tasks..." />
-
-        <div class="table-wrapper">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Task</th>
-                        <th>Status</th>
-                        <th>Due Date</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    @forelse($tasks as $task)
-                        <tr>
-                            <td>
-                                <strong>{{ $task->title }}</strong>
-                            </td>
-
-                            <td>
-                                <span class="badge badge-{{ $task->status }}">
-                                    {{ ucfirst(str_replace('_', ' ', $task->status)) }}
-                                </span>
-                            </td>
-
-                            <td>
-                                {{ $task->due_date?->format('M d, Y') ?? 'Not set' }}
-                            </td>
-
-                            <td>
-                                <div class="actions">
-                                    <a href="{{ route('tasks.show', $task) }}" class="btn btn-outline">
-                                        View
-                                    </a>
-
-                                    @can('manage-task', $task)
-                                        <a href="{{ route('tasks.edit', $task) }}" class="btn btn-secondary">
-                                            Edit
-                                        </a>
-
-                                        <button
-                                            type="button"
-                                            class="btn btn-danger"
-                                            data-id="{{ $task->id }}"
-                                            onclick="openDeleteModal(this)">
-                                            Delete
-                                        </button>
-                                    @endcan
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="4">
-                                <div class="empty-state">
-                                    <h3>No tasks found</h3>
-                                    <p>Create your first task to get started.</p>
-                                </div>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
+        <div class="mb-6">
+            <x-searchbar id="search" placeholder="Search tasks..." />
         </div>
 
-        {{-- Pagination below the table --}}
-        <div id="pagination" class="pagination"></div>
+        <div id="task-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+
+            @forelse($tasks as $task)
+                <x-task-card :task="$task" />
+            @empty
+                <div class="col-span-full text-center py-10">
+                    <h3 class="text-lg font-semibold text-gray-700">
+                        No tasks found
+                    </h3>
+                    <p class="text-sm text-gray-500 mt-2">
+                        Create your first task to get started.
+                    </p>
+                </div>
+            @endforelse
+
+        </div>
+
+        <div id="pagination" class="mt-6"></div>
 
     </div>
 
